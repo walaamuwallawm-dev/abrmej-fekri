@@ -319,6 +319,7 @@ kbd{display:inline-block;min-width:38px;padding:2px 9px;margin:0 3px;border-radi
       <button class="big-btn gold" id="printBtn">طِبَاعَةُ الشَّهَادَةِ</button>
       <button class="big-btn soft" id="restartBtn">اِبْدَأِ الْمُغَامَرَةَ مِنْ جَدِيدٍ</button>
     </div>
+    <div id="sendNote" style="color:#fff;font-weight:800;text-align:center;text-shadow:0 1px 3px rgba(0,0,0,.4)"></div>
     <div id="printNote" style="color:#fff;font-weight:700;text-align:center;text-shadow:0 1px 3px rgba(0,0,0,.4)"></div>
   </div>
 </div>
@@ -586,7 +587,7 @@ function drawSprite(c,x,y,sc,face,o,kind,im){
   const n=o.items==null?solved:o.items,has=i=>n>i,G=i=>GEMS[i].c,P=([u,v])=>[(u-.5)*W,(v-1)*H],d=Math.sign(A.back[0]-.5);
   c.save();c.translate(x,y);
   const bob=mv&&!air?-Math.abs(Math.cos(ph))*H*.035:cheer?-Math.abs(Math.sin(t*6))*5:0,rot=mv?Math.sin(ph*2)*.02:air?.06:cheer?Math.sin(t*6)*.05:0;
-  c.translate(0,bob);c.rotate(rot*face);c.scale(sc*face*A.face*(1+sq*.12),sc*(1-sq*.12));
+  c.translate(0,bob);c.rotate(rot*face);c.scale(sc*face*A.face*(1+sq*.12)*(o.sx==null?1:o.sx),sc*(1-sq*.12));
   const[bx,by]=P(A.back),[nx,ny]=P(A.neck);
   if(has(7)){const f=Math.sin(t*7)*.18;[[0,-2,.85],[-3*d,-8,1.05]].forEach(([ox,oy,s],j)=>{c.save();c.translate(bx+ox*k,by+oy*k);c.rotate(f*(j?1:-1)*-d);c.scale(-d*k*s,k*s);c.globalAlpha=.92;
     const g=c.createLinearGradient(0,0,-30,-20);g.addColorStop(0,'#ffffff');g.addColorStop(1,G(7)[1]);c.fillStyle=g;c.beginPath();c.moveTo(0,0);c.quadraticCurveTo(-14,-30,-34,-26);c.quadraticCurveTo(-30,-14,-24,-10);c.quadraticCurveTo(-30,-4,-26,2);c.quadraticCurveTo(-14,4,0,0);c.fill();
@@ -1485,7 +1486,7 @@ const Island={
     objs.push([h.x+h.y+.1,()=>{const[a,b]=iso(h.x,h.y,STONE_H+h.z);const[sa2,sb]=iso(h.x,h.y,STONE_H);
       c.fillStyle='rgba(0,0,0,.28)';c.beginPath();c.ellipse(sa2,sb,30-h.z*.2,12-h.z*.08,0,0,7);c.fill();
       const view=[[1,false],[-1,false],[-1,true],[1,true]][h.dir],shk=h.shake?Math.sin(t*50)*3*h.shake:0;
-      const hsI=(this.court?1.9:.95)*(1+solved*.02);c.imageSmoothingQuality='high';drawHero(c,a+shk,b-2,hsI,view[0],{t,run:h.run,moving:h.moving,back:view[1],air:h.z>4,cheer:h.cheer,pop:true});
+      const hsI=(this.court?1.9:.95)*(1+solved*.02);c.imageSmoothingQuality='high';drawHero(c,a+shk,b-2,hsI,view[0],{sx:h.spin?Math.max(.06,Math.abs(Math.cos(h.spin*Math.PI))):1,t,run:h.run,moving:h.moving,back:view[1],air:h.z>4,cheer:h.cheer,pop:true});
       if(h.emote){const ex=a+20*hsI,ey=b-92*hsI;c.fillStyle='#fff';c.beginPath();c.arc(ex,ey,15,0,7);c.fill();c.beginPath();c.moveTo(ex-6,ey+11);c.lineTo(ex-12,ey+20);c.lineTo(ex+2,ey+13);c.fill();
         c.fillStyle=h.emote==='!'?'#ef4b3f':h.emote==='?'?'#8a5cf6':'#35a83c';c.font=`800 20px ${FONT}`;c.textAlign='center';c.textBaseline='middle';c.direction='ltr';c.fillText(h.emote,ex,ey+1)}}]);
     objs.sort((a,b)=>a[0]-b[0]).forEach(o=>o[1]());
@@ -1800,7 +1801,7 @@ const Runner={
         if(!alive())return;h.x=nx;h.y=ny;h.z=0;h.moving=false;this.st.visited.add(nx+','+ny);
       }else if(op.op==='left'||op.op==='right'){
         const d=op.op==='left'?-1:1,a0=h.ang,nd=(h.dir+(d>0?1:3))%4;Sound.turn();
-        await I.tween(340,p=>{h.ang=a0+d*Math.PI/2*ease(p);h.z=Math.sin(p*Math.PI)*7;if(p>.5)h.dir=nd});
+        await I.tween(460,p=>{h.ang=a0+d*Math.PI/2*ease(p);h.z=Math.sin(p*Math.PI)*7;h.spin=p<1?p:0;if(p>.5)h.dir=nd});h.spin=0;
         if(!alive())return;h.dir=nd;h.ang=nd*Math.PI/2;h.z=0;
       }else if(op.op==='collect'){
         const g=gemAt(h.x,h.y);
@@ -1902,9 +1903,15 @@ $('#helpClose').onclick=()=>{$('#helpScreen').classList.remove('on');state='play
 /* =====================================================================
    Final celebration + certificate
    ===================================================================== */
+/* ===== Google Sheets results: paste the Apps Script web-app URL here ===== */
+const SHEET_URL='https://script.google.com/macros/s/AKfycbzBvbQgmz33ndktY1HhigBmHdvuGREycYWTs0I0m6jHvqrd7RmIpWj7wLmilCRiFzc5tw/exec';
+function sendResult(){if(!SHEET_URL||sendResult.done)return;sendResult.done=true;const el=$('#sendNote');
+  const body=JSON.stringify({name:playerName,section:SEC,character:HERO.kind==='girl'?'طالبة':'طالب',seconds:Math.round(totalTime),gems:gemsOwned.filter(Boolean).length});
+  el.textContent='جَارٍ إِرْسَالُ نَتِيجَتِكَ إِلَى الْمُعَلِّمَةِ...';
+  fetch(SHEET_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body}).then(()=>{el.textContent='✓ وَصَلَتْ نَتِيجَتُكَ إِلَى الْمُعَلِّمَةِ'}).catch(()=>{el.textContent='تَعَذَّرَ إِرْسَالُ النَّتِيجَةِ؛ تَأَكَّدْ مِنَ الْإِنْتَرْنِتِ';sendResult.done=false})}
 const Final={
   conf:[],
-  show(){state='final';$('#final').classList.add('on');$('#touch').classList.remove('on');$('#hud').style.display='none';Sound.fanfare();
+  show(){state='final';setTimeout(sendResult,800);$('#final').classList.add('on');$('#touch').classList.remove('on');$('#hud').style.display='none';Sound.fanfare();
     $('#certName').textContent=playerName;$('#certTitle').textContent=TT('{رِيَادِيٌّ مُتَمَيِّزٌ|رِيَادِيَّةٌ مُتَمَيِّزَةٌ}');$('#certKid').src=IMG[HERO.kind];$('#certClass').textContent=`الصَّفُّ الثَّالِثُ — شُعْبَةُ ${SEC}`;$('#certTime').textContent=fmt(totalTime);$('#certDate').textContent=new Date().toLocaleDateString('ar-JO',{year:'numeric',month:'long',day:'numeric'});
     $('#certGems').innerHTML=GEMS.map((g,i)=>`<div><canvas width="68" height="68" data-g="${i}"></canvas>${g.name}<small>${fmt(stTime[i])}</small></div>`).join('');
     document.querySelectorAll('#certGems canvas').forEach(k=>drawGem(k.getContext('2d'),34,36,24,GEMS[+k.dataset.g],1,1));
@@ -1940,10 +1947,24 @@ $('#printBtn').onclick=async()=>{
   if(dl){try{const blob=await new Promise(r=>k.toBlob(r,'image/png'));await dl.save({filename:'شهادة-التميز.png',data:blob});$('#printNote').textContent='حُفِظَتِ الشَّهَادَةُ؛ اِفْتَحْهَا وَاطْبَعْهَا.';return}catch(e){if(e&&e.code==='declined')return}}
   $('#certImg').src=k.toDataURL('image/png');$('#certView').classList.add('on');try{window.print()}catch(e){}};
 $('#certClose').onclick=()=>$('#certView').classList.remove('on');
-$('#restartBtn').onclick=()=>{$('#final').classList.remove('on');gemsOwned=Array(10).fill(false);solved=0;collected=0;for(const k in drafts)delete drafts[k];buildStation(0);
-  $('#welcome').classList.add('on');$('#hud').style.display='none';state='welcome';HERO.picked=false;SEC='';$('#nameIn').value='';document.querySelectorAll('.char,.sec').forEach(b=>b.classList.remove('on'));totalTime=0;stTime.fill(0)};
+$('#restartBtn').onclick=()=>{clearSave();$('#final').classList.remove('on');gemsOwned=Array(10).fill(false);solved=0;collected=0;for(const k in drafts)delete drafts[k];buildStation(0);
+  $('#welcome').classList.add('on');$('#hud').style.display='none';state='welcome';HERO.picked=false;SEC='';sendResult.done=false;$('#sendNote').textContent='';$('#nameIn').value='';document.querySelectorAll('.char,.sec').forEach(b=>b.classList.remove('on'));totalTime=0;stTime.fill(0)};
 
 /* test hooks */
+
+/* ===== keep progress if the browser is closed; cleared only by «خروج» / restart ===== */
+const SAVE_KEY='abrmej-fekri-v1';
+function saveGame(){try{if(state==='welcome'||!HERO.picked)return;localStorage.setItem(SAVE_KEY,JSON.stringify({v:1,name:playerName,sec:SEC,kind:HERO.kind,solved,cur,gems:gemsOwned,coins:collected,total:totalTime,st:stTime,fin:state==='final',sent:!!sendResult.done}))}catch(e){}}
+function clearSave(){try{localStorage.removeItem(SAVE_KEY)}catch(e){}}
+function loadGame(){let d=null;try{d=JSON.parse(localStorage.getItem(SAVE_KEY)||'null')}catch(e){}if(!d||d.v!==1||!d.sec)return false;
+  HERO.kind=d.kind==='girl'?'girl':'boy';HERO.g=HERO.kind==='girl'?'f':'m';HERO.picked=true;SEC=d.sec;playerName=d.name||'الْبَطَلُ الصَّغِيرُ';
+  solved=Math.min(10,d.solved|0);gemsOwned=Array.isArray(d.gems)&&d.gems.length===10?d.gems.map(Boolean):Array(10).fill(false).map((_,i)=>i<solved);collected=d.coins|0;totalTime=+d.total||0;
+  if(Array.isArray(d.st))d.st.forEach((v,i)=>{if(i<10)stTime[i]=+v||0});sendResult.done=!!d.sent;
+  $('#welcome').classList.remove('on');$('#hud').style.display='flex';if(TOUCH)$('#touch').classList.add('on');
+  if(d.fin||solved>=10&&d.cur>=9&&d.fin){buildStation(9);updHud();Final.show();return true}
+  buildStation(Math.min(9,Math.max(0,d.cur|0)));updHud();state='play';last=performance.now();setTimeout(()=>{showBanner();toast('أَهْلًا بِعَوْدَتِكَ! نُكْمِلُ مِنْ حَيْثُ تَوَقَّفْتَ.')},300);return true}
+setInterval(saveGame,3000);addEventListener('pagehide',saveGame);document.addEventListener('visibilitychange',()=>{if(document.hidden)saveGame()});
+try{loadGame()}catch(e){console.warn(e)}
 window.__game={HERO,drawHero,pick(k,sec){HERO.kind=k;HERO.g=k==='girl'?'f':'m';HERO.picked=true;SEC=sec},CHALLENGES,Editor,Runner,Island,openChallenge,Final,Flow,P,get state(){return state},set speed(v){SPEED=v},get solved(){return solved},setSolved(n){solved=n;for(let i=0;i<10;i++)gemsOwned[i]=i<n;updHud()},buildStation,goNext,get cur(){return cur}};
 }
 </script>

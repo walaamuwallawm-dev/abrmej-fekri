@@ -1875,7 +1875,7 @@ const Flow={
     const tx=tgt.left+(120+slot[0])/240*tgt.width,ty=tgt.top+(76+slot[1])/116*tgt.height,sx=innerWidth/2,sy=innerHeight/2,t0=performance.now(),dur=1400*SPEED;
     const anim=now=>{const p=clamp((now-t0)/dur,0,1),e=ease(p),x=lerp(sx,tx,e),y=lerp(sy,ty,e)-Math.sin(p*Math.PI)*160,sc=lerp(1,.18,e);
       fly.style.transform=`translate(${x-55}px,${y-55}px) scale(${sc}) rotate(${p*360}deg)`;fc.clearRect(0,0,220,220);drawGem(fc,110,112,70,GEMS[i],now/1000,1);
-      if(p<1)requestAnimationFrame(anim);else{fly.remove();gemsOwned[i]=true;solved=i+1;crownGlow=i;crownGlowT=1.6;Sound.gem();updHud();addParts(P.x+P.w/2,P.y,14,'spark',GEMS[i].c[1]);growHero();
+      if(p<1)requestAnimationFrame(anim);else{fly.remove();gemsOwned[i]=true;solved=i+1;if(i<9)setTimeout(()=>reportProgress(false),300);crownGlow=i;crownGlowT=1.6;Sound.gem();updHud();addParts(P.x+P.w/2,P.y,14,'spark',GEMS[i].c[1]);growHero();
         state='play';toast(`رَائِعٌ! {كَبِرَ الْبَطَلُ|كَبِرَتِ الْبَطَلَةُ}، وَهَذِهِ قِطْعَةٌ جَدِيدَةٌ: ${ITEMS[i]}. اُرْكُضْ إِلَى الْعَلَمِ!`)}};
     requestAnimationFrame(anim);
   }
@@ -1891,7 +1891,7 @@ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{if(state=
 $('#startBtn').onclick=()=>{Sound.init();
   if(!HERO.picked){const e=$('.chars');e.classList.remove('need');void e.offsetWidth;e.classList.add('need');toast('اِخْتَرْ شَخْصِيَّتَكَ أَوَّلًا');return}
   if(!SEC){const e=$('#secs');e.classList.remove('need');void e.offsetWidth;e.classList.add('need');toast('اِخْتَرْ شُعْبَتَكَ');return}
-  totalTime=0;stTime.fill(0);playerName=$('#nameIn').value.trim()||'الْبَطَلُ الصَّغِيرُ';$('#welcome').classList.remove('on');$('#hud').style.display='flex';if(TOUCH)$('#touch').classList.add('on');updHud();state='play';last=performance.now();$('#nameIn').blur();
+  totalTime=0;stTime.fill(0);playerName=$('#nameIn').value.trim()||'الْبَطَلُ الصَّغِيرُ';playId=newPlayId();setTimeout(()=>reportProgress(false),500);$('#welcome').classList.remove('on');$('#hud').style.display='flex';if(TOUCH)$('#touch').classList.add('on');updHud();state='play';last=performance.now();$('#nameIn').blur();
   setTimeout(showBanner,300)};
 $('#nameIn').addEventListener('keydown',e=>{if(e.key==='Enter')$('#startBtn').click()});
 $('#helpBtn').onclick=()=>{if(state!=='play')return;clearKeys();state='help';$('#helpScreen').classList.add('on')};
@@ -1905,10 +1905,29 @@ $('#helpClose').onclick=()=>{$('#helpScreen').classList.remove('on');state='play
    ===================================================================== */
 /* ===== Google Sheets results: paste the Apps Script web-app URL here ===== */
 const SHEET_URL='https://script.google.com/macros/s/AKfycbzBvbQgmz33ndktY1HhigBmHdvuGREycYWTs0I0m6jHvqrd7RmIpWj7wLmilCRiFzc5tw/exec';
-function sendResult(){if(!SHEET_URL||sendResult.done)return;sendResult.done=true;const el=$('#sendNote');
-  const body=JSON.stringify({name:playerName,section:SEC,character:HERO.kind==='girl'?'طالبة':'طالب',seconds:Math.round(totalTime),gems:gemsOwned.filter(Boolean).length});
-  el.textContent='جَارٍ إِرْسَالُ نَتِيجَتِكَ إِلَى الْمُعَلِّمَةِ...';
-  fetch(SHEET_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body}).then(()=>{el.textContent='✓ وَصَلَتْ نَتِيجَتُكَ إِلَى الْمُعَلِّمَةِ'}).catch(()=>{el.textContent='تَعَذَّرَ إِرْسَالُ النَّتِيجَةِ؛ تَأَكَّدْ مِنَ الْإِنْتَرْنِتِ';sendResult.done=false})}
+/* ===== results queue: kept in the browser until the sheet confirms «ok»; survives «خروج» and closing ===== */
+const PEND_KEY='abrmej-fekri-pending';
+function pendGet(){try{return JSON.parse(localStorage.getItem(PEND_KEY)||'[]')||[]}catch(e){return []}}
+function pendSet(a){try{localStorage.setItem(PEND_KEY,JSON.stringify(a))}catch(e){}}
+let playId='';
+function newPlayId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+/* send the student's current progress; the sheet keeps one row per play (same id = same row) */
+function reportProgress(fin){if(!SHEET_URL||!SEC)return;if(!playId)playId=newPlayId();
+  const n=gemsOwned.filter(Boolean).length;
+  const rec={id:playId,name:playerName,section:SEC,character:HERO.kind==='girl'?'طالبة':'طالب',seconds:Math.round(totalTime),gems:n,finished:!!fin,status:fin?'أَنْهَى ✓':'يَلْعَبُ — '+n+'/10'};
+  const q=pendGet().filter(x=>x.id!==rec.id);q.push(rec);pendSet(q);try{saveGame()}catch(e){}flushResults()}
+function sendResult(){if(!SHEET_URL||sendResult.done)return;sendResult.done=true;
+  $('#sendNote').textContent='جَارٍ إِرْسَالُ نَتِيجَتِكَ إِلَى الْمُعَلِّمَةِ...';reportProgress(true)}
+async function flushResults(){if(!SHEET_URL||flushResults.busy)return;let q=pendGet();if(!q.length)return;flushResults.busy=true;
+  const el=$('#sendNote');
+  for(const rec of q.slice()){
+    let ok=false;
+    try{const r=await fetch(SHEET_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(rec)});ok=r.ok&&/ok/.test(await r.text())}catch(e){ok=false}
+    if(ok){q=pendGet().filter(x=>!(x.id===rec.id&&x.status===rec.status&&x.seconds===rec.seconds));pendSet(q);if(el&&rec.finished&&rec.id===playId)el.textContent='✓ وَصَلَتْ نَتِيجَتُكَ إِلَى الْمُعَلِّمَةِ'}
+    else{if(el&&state==='final')el.textContent='لَمْ تَصِلِ النَّتِيجَةُ بَعْدُ… سَنُعِيدُ الْمُحَاوَلَةَ تِلْقَائِيًّا';break}
+  }
+  flushResults.busy=false}
+setInterval(flushResults,15000);addEventListener('online',flushResults);setTimeout(flushResults,2000);
 const Final={
   conf:[],
   show(){state='final';setTimeout(sendResult,800);$('#final').classList.add('on');$('#touch').classList.remove('on');$('#hud').style.display='none';Sound.fanfare();
@@ -1948,18 +1967,18 @@ $('#printBtn').onclick=async()=>{
   $('#certImg').src=k.toDataURL('image/png');$('#certView').classList.add('on');try{window.print()}catch(e){}};
 $('#certClose').onclick=()=>$('#certView').classList.remove('on');
 $('#restartBtn').onclick=()=>{clearSave();$('#final').classList.remove('on');gemsOwned=Array(10).fill(false);solved=0;collected=0;for(const k in drafts)delete drafts[k];buildStation(0);
-  $('#welcome').classList.add('on');$('#hud').style.display='none';state='welcome';HERO.picked=false;SEC='';sendResult.done=false;$('#sendNote').textContent='';$('#nameIn').value='';document.querySelectorAll('.char,.sec').forEach(b=>b.classList.remove('on'));totalTime=0;stTime.fill(0)};
+  $('#welcome').classList.add('on');$('#hud').style.display='none';state='welcome';HERO.picked=false;SEC='';sendResult.done=false;playId='';$('#sendNote').textContent='';$('#nameIn').value='';document.querySelectorAll('.char,.sec').forEach(b=>b.classList.remove('on'));totalTime=0;stTime.fill(0)};
 
 /* test hooks */
 
 /* ===== keep progress if the browser is closed; cleared only by «خروج» / restart ===== */
 const SAVE_KEY='abrmej-fekri-v1';
-function saveGame(){try{if(state==='welcome'||!HERO.picked)return;localStorage.setItem(SAVE_KEY,JSON.stringify({v:1,name:playerName,sec:SEC,kind:HERO.kind,solved,cur,gems:gemsOwned,coins:collected,total:totalTime,st:stTime,fin:state==='final',sent:!!sendResult.done}))}catch(e){}}
+function saveGame(){try{if(state==='welcome'||!HERO.picked)return;localStorage.setItem(SAVE_KEY,JSON.stringify({v:1,name:playerName,sec:SEC,kind:HERO.kind,solved,cur,gems:gemsOwned,coins:collected,total:totalTime,st:stTime,fin:state==='final',sent:!!sendResult.done,pid:playId}))}catch(e){}}
 function clearSave(){try{localStorage.removeItem(SAVE_KEY)}catch(e){}}
 function loadGame(){let d=null;try{d=JSON.parse(localStorage.getItem(SAVE_KEY)||'null')}catch(e){}if(!d||d.v!==1||!d.sec)return false;
   HERO.kind=d.kind==='girl'?'girl':'boy';HERO.g=HERO.kind==='girl'?'f':'m';HERO.picked=true;SEC=d.sec;playerName=d.name||'الْبَطَلُ الصَّغِيرُ';
   solved=Math.min(10,d.solved|0);gemsOwned=Array.isArray(d.gems)&&d.gems.length===10?d.gems.map(Boolean):Array(10).fill(false).map((_,i)=>i<solved);collected=d.coins|0;totalTime=+d.total||0;
-  if(Array.isArray(d.st))d.st.forEach((v,i)=>{if(i<10)stTime[i]=+v||0});sendResult.done=!!d.sent;
+  if(Array.isArray(d.st))d.st.forEach((v,i)=>{if(i<10)stTime[i]=+v||0});sendResult.done=!!d.sent;playId=d.pid||newPlayId();
   $('#welcome').classList.remove('on');$('#hud').style.display='flex';if(TOUCH)$('#touch').classList.add('on');
   if(d.fin||solved>=10&&d.cur>=9&&d.fin){buildStation(9);updHud();Final.show();return true}
   buildStation(Math.min(9,Math.max(0,d.cur|0)));updHud();state='play';last=performance.now();setTimeout(()=>{showBanner();toast('أَهْلًا بِعَوْدَتِكَ! نُكْمِلُ مِنْ حَيْثُ تَوَقَّفْتَ.')},300);return true}

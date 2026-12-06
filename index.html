@@ -246,7 +246,7 @@ kbd{display:inline-block;min-width:38px;padding:2px 9px;margin:0 3px;border-radi
   <div class="card" style="width:min(520px,100%)">
     <h1>كَيْفَ أَلْعَبُ؟</h1>
     <p>تَحَرَّكْ نَحْوَ الْبَلُوكِ الذَّهَبِيِّ التَّالِي، ثُمَّ اقْفِزْ وَاضْرِبْهُ مِنَ الْأَسْفَلِ لِتَبْدَأَ الْمُغَامَرَةَ.</p>
-    <div class="keys"><div>👆 اِلْمِسِ الشَّاشَةَ حَيْثُ تُرِيدُ أَنْ تَذْهَبَ</div><div>👆 اِلْمِسْ فَوْقَ الشَّخْصِيَّةِ أَوِ اسْحَبْ إِصْبَعَكَ لِلْأَعْلَى لِلْقَفْزِ</div><div><kbd>←</kbd><kbd>→</kbd> <kbd>Space</kbd> عَلَى الْحَاسُوبِ</div></div>
+    <div class="keys"><div>👆 اِلْمِسِ الْمَكَانَ الَّذِي تُرِيدُ الذَّهَابَ إِلَيْهِ فَتَمْشِيَ الشَّخْصِيَّةُ إِلَيْهِ</div><div>👆 اِلْمِسِ الشَّخْصِيَّةَ نَفْسَهَا، أَوِ اسْحَبْ إِصْبَعَكَ لِلْأَعْلَى، أَوِ الْمِسْ بِإِصْبَعٍ ثَانٍ لِلْقَفْزِ</div><div><kbd>←</kbd><kbd>→</kbd> <kbd>Space</kbd> عَلَى الْحَاسُوبِ</div></div>
     <button class="big-btn" id="helpClose">مُتَابَعَةُ اللَّعِبِ</button>
   </div>
 </div>
@@ -734,36 +734,46 @@ function drawHedge(c,x,y,s){c.save();c.translate(x,y);c.scale(s,s);c.fillStyle='
 /* =====================================================================
    Input
    ===================================================================== */
-const keys={left:false,right:false,jump:false,jumpPressed:false},keysDown={jump:false};
-function clearKeys(){keys.left=keys.right=keys.jump=keys.jumpPressed=false;keysDown.jump=false;if(typeof TCH!=='undefined'){TCH.id=null;TCH.hold=0}document.querySelectorAll('.touch button').forEach(b=>b.classList.remove('on'))}
+const keys={left:false,right:false,jump:false,jumpPressed:false},keysDown={jump:false,l:false,r:false};
+function clearKeys(){keys.left=keys.right=keys.jump=keys.jumpPressed=false;keysDown.jump=keysDown.l=keysDown.r=false;if(typeof TCH!=='undefined'){TCH.id=null;TCH.hold=0;TCH.tx=null}document.querySelectorAll('.touch button').forEach(b=>b.classList.remove('on'))}
 const KMAP={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'jump',KeyW:'jump',Space:'jump'};
-addEventListener('keydown',e=>{const k=KMAP[e.code];if(!k||state!=='play')return;if(document.activeElement&&document.activeElement.tagName==='INPUT')return;e.preventDefault();if(k==='jump'&&!keys.jump)keys.jumpPressed=true;keys[k]=true;if(k==='jump')keysDown.jump=true});
-addEventListener('keyup',e=>{const k=KMAP[e.code];if(k){keys[k]=false;if(k==='jump')keysDown.jump=false}});
+addEventListener('keydown',e=>{const k=KMAP[e.code];if(!k||state!=='play')return;if(document.activeElement&&document.activeElement.tagName==='INPUT')return;e.preventDefault();if(k==='jump'&&!keys.jump)keys.jumpPressed=true;keys[k]=true;if(k==='jump')keysDown.jump=true;if(k==='left')keysDown.l=true;if(k==='right')keysDown.r=true});
+addEventListener('keyup',e=>{const k=KMAP[e.code];if(k){keys[k]=false;if(k==='jump')keysDown.jump=false;if(k==='left')keysDown.l=false;if(k==='right')keysDown.r=false}});
 addEventListener('blur',clearKeys);
 document.querySelectorAll('.touch button').forEach(b=>{const k=b.dataset.k;
   const on=e=>{e.preventDefault();Sound.init();if(state!=='play')return;if(k==='jump'&&!keys.jump)keys.jumpPressed=true;keys[k]=true;b.classList.add('on')};
   const off=()=>{keys[k]=false;b.classList.remove('on')};
   b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('pointerleave',off)});
 const TOUCH=matchMedia('(pointer:coarse)').matches||'ontouchstart' in window;
-/* ---- touch the screen to move: hold your finger where you want to go; hold above the hero (or swipe up) to jump ---- */
-const TCH={id:null,x:0,y:0,sy:0,st:0,hold:0};
+/* ---- touch controls: tap/hold where you want to go (the hero walks there); tap the hero, swipe up, or tap with a 2nd finger to jump ---- */
+const TCH={id:null,x:0,y:0,sy:0,st:0,hold:0,tx:null,stuck:0,ids:new Set()};
 function heroScreen(){const cx=P.x+P.w/2;
-  if(typeof G3!=='undefined'&&G3.ok&&G3.VP){const[x,y]=G3.project(cx,GY-(P.y+P.h/2),0);const[,ty]=G3.project(cx,GY-P.y,0);return{x,y,top:ty}}
-  return{x:(cx-cam)*S,y:(P.y+P.h/2)*S,top:P.y*S}}
+  if(typeof G3!=='undefined'&&G3.ok&&G3.VP){const[x,y]=G3.project(cx,GY-(P.y+P.h/2),0),[,ty]=G3.project(cx,GY-P.y,0),[,by]=G3.project(cx,GY-(P.y+P.h),0),[x2]=G3.project(cx+60,GY-(P.y+P.h/2),0);return{x,y,top:ty,bot:by,k:Math.max(.2,Math.abs(x2-x)/60)}}
+  return{x:(cx-cam)*S,y:(P.y+P.h/2)*S,top:P.y*S,bot:(P.y+P.h)*S,k:S}}
 function isPlayCanvas(t){return t&&t.tagName==='CANVAS'&&(t.id==='game'||(typeof G3!=='undefined'&&(t===G3.cv||t===G3.ov)))}
-addEventListener('pointerdown',e=>{if(state!=='play'||TCH.id!==null)return;
+function tJump(){keys.jumpPressed=true;TCH.hold=.32}
+function tAim(x){const h=heroScreen();TCH.tx=P.x+P.w/2+(x-h.x)/h.k;TCH.stuck=0}
+addEventListener('pointerdown',e=>{if(state!=='play')return;
   const t=document.elementFromPoint(e.clientX,e.clientY);if(!isPlayCanvas(t)&&!isPlayCanvas(e.target))return;
-  e.preventDefault();Sound.init();Object.assign(TCH,{id:e.pointerId,x:e.clientX,y:e.clientY,sy:e.clientY,st:performance.now()})},{passive:false});
+  e.preventDefault();Sound.init();TCH.ids.add(e.pointerId);
+  if(TCH.id!==null){tJump();return}                       // second finger = jump
+  const h=heroScreen(),onHero=Math.abs(e.clientX-h.x)<Math.max(46,P.w*h.k)&&e.clientY>h.top-60&&e.clientY<h.bot+30;
+  Object.assign(TCH,{id:e.pointerId,x:e.clientX,y:e.clientY,sy:e.clientY,st:performance.now()});
+  if(onHero){tJump();TCH.tx=null;TCH.onHero=true}else{TCH.onHero=false;tAim(e.clientX)}},{passive:false});
 addEventListener('pointermove',e=>{if(e.pointerId!==TCH.id)return;TCH.x=e.clientX;TCH.y=e.clientY;
-  if(TCH.sy-e.clientY>45){keys.jumpPressed=true;TCH.hold=.3;TCH.sy=e.clientY}});
-const tEnd=e=>{if(e.pointerId!==TCH.id)return;TCH.id=null;keys.left=keys.right=false};
+  if(TCH.sy-e.clientY>40){tJump();TCH.sy=e.clientY}
+  if(!TCH.onHero||Math.abs(e.clientX-heroScreen().x)>60){TCH.onHero=false;tAim(e.clientX)}});
+const tEnd=e=>{TCH.ids.delete(e.pointerId);if(e.pointerId!==TCH.id)return;TCH.id=null};
 addEventListener('pointerup',tEnd);addEventListener('pointercancel',tEnd);
 function touchSteer(dt){
-  if(TCH.hold>0){TCH.hold-=dt;keys.jump=true}else if(TCH.id===null&&keys.jump&&!keysDown.jump)keys.jump=false;
-  if(TCH.id===null||state!=='play')return;
-  const h=heroScreen(),dx=TCH.x-h.x,dead=Math.max(18,P.w*S*.45);
-  keys.right=dx>dead;keys.left=dx<-dead;
-  if(TCH.y<h.top-30){keys.jump=true;if(P.onGround)keys.jumpPressed=true;TCH.hold=.15}}
+  if(TCH.hold>0){TCH.hold-=dt;keys.jump=true}else if(keys.jump&&!keysDown.jump)keys.jump=false;
+  if(state!=='play'){TCH.tx=null;return}
+  if(TCH.id!==null&&!TCH.onHero)tAim(TCH.x);              // finger held: keep following it as the camera scrolls
+  if(TCH.tx===null)return;
+  const d=TCH.tx-(P.x+P.w/2);
+  if(Math.abs(d)<10||(keysDown.l||keysDown.r)){TCH.tx=null;keys.left=keys.right=false;return}
+  keys.right=d>0;keys.left=d<0;
+  if(Math.abs(P.vx)<25&&P.onGround){TCH.stuck+=dt;if(TCH.stuck>.45){TCH.tx=null;keys.left=keys.right=false}}else TCH.stuck=0}
 
 
 /* =====================================================================

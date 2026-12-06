@@ -18,7 +18,7 @@
 html,body{margin:0;height:100%;overflow:hidden;background:#5ec8ff;font-family:var(--font);color:var(--ink);-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 button{font-family:inherit;cursor:pointer}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
-#game{position:fixed;inset:0;width:100%;height:100%;display:block}
+#game{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 .hud{position:fixed;top:10px;inset-inline:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;pointer-events:none;z-index:5}
 .hud-group{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .pill{pointer-events:auto;display:flex;align-items:center;gap:8px;padding:5px 14px;border-radius:999px;border:0;background:rgba(255,255,255,.88);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 4px 0 rgba(20,70,130,.18),0 8px 20px rgba(0,40,90,.14);font-weight:800;font-size:17px;white-space:nowrap;color:var(--ink)}
@@ -29,7 +29,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .toast{position:fixed;top:80px;left:50%;transform:translate(-50%,-20px);opacity:0;z-index:40;background:#1d2340;color:#fff;padding:10px 20px;border-radius:16px;font-weight:700;font-size:19px;transition:.35s;pointer-events:none;box-shadow:0 10px 30px rgba(0,0,0,.25);max-width:90vw;text-align:center}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 .touch{position:fixed;inset-inline:0;bottom:16px;display:none;justify-content:space-between;padding:0 18px;z-index:5;direction:ltr;pointer-events:none}
-.touch.on{display:flex}
+.touch.on{display:none}
 .touch button{pointer-events:auto;width:76px;height:76px;border-radius:50%;border:0;background:rgba(255,255,255,.78);box-shadow:0 5px 0 rgba(20,70,130,.25);font-size:28px;color:#1d4f8a;touch-action:none}
 .touch .tgroup{display:flex;gap:14px}
 .touch button.on{transform:translateY(3px);box-shadow:0 2px 0 rgba(20,70,130,.25);background:#fff}
@@ -246,7 +246,7 @@ kbd{display:inline-block;min-width:38px;padding:2px 9px;margin:0 3px;border-radi
   <div class="card" style="width:min(520px,100%)">
     <h1>كَيْفَ أَلْعَبُ؟</h1>
     <p>تَحَرَّكْ نَحْوَ الْبَلُوكِ الذَّهَبِيِّ التَّالِي، ثُمَّ اقْفِزْ وَاضْرِبْهُ مِنَ الْأَسْفَلِ لِتَبْدَأَ الْمُغَامَرَةَ.</p>
-    <div class="keys"><div><kbd>←</kbd><kbd>→</kbd> لِلْحَرَكَةِ</div><div><kbd>Space</kbd> أَوْ <kbd>↑</kbd> لِلْقَفْزِ</div></div>
+    <div class="keys"><div>👆 اِلْمِسِ الشَّاشَةَ حَيْثُ تُرِيدُ أَنْ تَذْهَبَ</div><div>👆 اِلْمِسْ فَوْقَ الشَّخْصِيَّةِ أَوِ اسْحَبْ إِصْبَعَكَ لِلْأَعْلَى لِلْقَفْزِ</div><div><kbd>←</kbd><kbd>→</kbd> <kbd>Space</kbd> عَلَى الْحَاسُوبِ</div></div>
     <button class="big-btn" id="helpClose">مُتَابَعَةُ اللَّعِبِ</button>
   </div>
 </div>
@@ -734,17 +734,37 @@ function drawHedge(c,x,y,s){c.save();c.translate(x,y);c.scale(s,s);c.fillStyle='
 /* =====================================================================
    Input
    ===================================================================== */
-const keys={left:false,right:false,jump:false,jumpPressed:false};
-function clearKeys(){keys.left=keys.right=keys.jump=keys.jumpPressed=false;document.querySelectorAll('.touch button').forEach(b=>b.classList.remove('on'))}
+const keys={left:false,right:false,jump:false,jumpPressed:false},keysDown={jump:false};
+function clearKeys(){keys.left=keys.right=keys.jump=keys.jumpPressed=false;keysDown.jump=false;if(typeof TCH!=='undefined'){TCH.id=null;TCH.hold=0}document.querySelectorAll('.touch button').forEach(b=>b.classList.remove('on'))}
 const KMAP={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'jump',KeyW:'jump',Space:'jump'};
-addEventListener('keydown',e=>{const k=KMAP[e.code];if(!k||state!=='play')return;if(document.activeElement&&document.activeElement.tagName==='INPUT')return;e.preventDefault();if(k==='jump'&&!keys.jump)keys.jumpPressed=true;keys[k]=true});
-addEventListener('keyup',e=>{const k=KMAP[e.code];if(k)keys[k]=false});
+addEventListener('keydown',e=>{const k=KMAP[e.code];if(!k||state!=='play')return;if(document.activeElement&&document.activeElement.tagName==='INPUT')return;e.preventDefault();if(k==='jump'&&!keys.jump)keys.jumpPressed=true;keys[k]=true;if(k==='jump')keysDown.jump=true});
+addEventListener('keyup',e=>{const k=KMAP[e.code];if(k){keys[k]=false;if(k==='jump')keysDown.jump=false}});
 addEventListener('blur',clearKeys);
 document.querySelectorAll('.touch button').forEach(b=>{const k=b.dataset.k;
   const on=e=>{e.preventDefault();Sound.init();if(state!=='play')return;if(k==='jump'&&!keys.jump)keys.jumpPressed=true;keys[k]=true;b.classList.add('on')};
   const off=()=>{keys[k]=false;b.classList.remove('on')};
   b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('pointerleave',off)});
 const TOUCH=matchMedia('(pointer:coarse)').matches||'ontouchstart' in window;
+/* ---- touch the screen to move: hold your finger where you want to go; hold above the hero (or swipe up) to jump ---- */
+const TCH={id:null,x:0,y:0,sy:0,st:0,hold:0};
+function heroScreen(){const cx=P.x+P.w/2;
+  if(typeof G3!=='undefined'&&G3.ok&&G3.VP){const[x,y]=G3.project(cx,GY-(P.y+P.h/2),0);const[,ty]=G3.project(cx,GY-P.y,0);return{x,y,top:ty}}
+  return{x:(cx-cam)*S,y:(P.y+P.h/2)*S,top:P.y*S}}
+function isPlayCanvas(t){return t&&t.tagName==='CANVAS'&&(t.id==='game'||(typeof G3!=='undefined'&&(t===G3.cv||t===G3.ov)))}
+addEventListener('pointerdown',e=>{if(state!=='play'||TCH.id!==null)return;
+  const t=document.elementFromPoint(e.clientX,e.clientY);if(!isPlayCanvas(t)&&!isPlayCanvas(e.target))return;
+  e.preventDefault();Sound.init();Object.assign(TCH,{id:e.pointerId,x:e.clientX,y:e.clientY,sy:e.clientY,st:performance.now()})},{passive:false});
+addEventListener('pointermove',e=>{if(e.pointerId!==TCH.id)return;TCH.x=e.clientX;TCH.y=e.clientY;
+  if(TCH.sy-e.clientY>45){keys.jumpPressed=true;TCH.hold=.3;TCH.sy=e.clientY}});
+const tEnd=e=>{if(e.pointerId!==TCH.id)return;TCH.id=null;keys.left=keys.right=false};
+addEventListener('pointerup',tEnd);addEventListener('pointercancel',tEnd);
+function touchSteer(dt){
+  if(TCH.hold>0){TCH.hold-=dt;keys.jump=true}else if(TCH.id===null&&keys.jump&&!keysDown.jump)keys.jump=false;
+  if(TCH.id===null||state!=='play')return;
+  const h=heroScreen(),dx=TCH.x-h.x,dead=Math.max(18,P.w*S*.45);
+  keys.right=dx>dead;keys.left=dx<-dead;
+  if(TCH.y<h.top-30){keys.jump=true;if(P.onGround)keys.jumpPressed=true;TCH.hold=.15}}
+
 
 /* =====================================================================
    World — ten stations. Each station is named after its gem, uses the
@@ -807,7 +827,7 @@ function resetPlayer(){const k=SIZE();Object.assign(P,{x:90,w:34*k,h:78*k,vx:0,v
 function overlap(a,b){return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y}
 function addParts(x,y,n,type,col){for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,sp=type==='dust'?40+Math.random()*60:80+Math.random()*180;
   parts.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-(type==='dust'?20:60),life:0,max:type==='dust'?.45:.7+Math.random()*.4,type,col:col||'#fff3a0',s:type==='dust'?5+Math.random()*5:4+Math.random()*4})}}
-function step(dt){
+function step(dt){touchSteer(dt);
   const inputOK=state==='play',dir=inputOK?(keys.right?1:0)-(keys.left?1:0):0;
   if(dir){P.vx=approach(P.vx,dir*320,(P.onGround?2600:1800)*dt);P.face=dir}else P.vx=approach(P.vx,0,(P.onGround?2400:900)*dt);
   if(inputOK&&keys.jumpPressed){P.buffer=.14;keys.jumpPressed=false}
